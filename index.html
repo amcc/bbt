@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BBT Citation Key Generator</title>
+  <style>
+    :root { --bg: #ffffff; --fg: #111111; --muted: #666666; --border: #dddddd; --accent: #0066cc; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #121212; --fg: #f0f0f0; --muted: #999999; --border: #333333; --accent: #4da3ff; }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--fg);
+      max-width: 480px; margin: 2rem auto; padding: 0 1.25rem;
+      line-height: 1.5;
+    }
+    h1 { font-size: 1.25rem; margin-bottom: 1.5rem; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--muted); }
+    input {
+      width: 100%; box-sizing: border-box; font-size: 1rem;
+      padding: 0.65rem; margin-bottom: 1.1rem;
+      border: 1px solid var(--border); border-radius: 8px;
+      background: var(--bg); color: var(--fg);
+    }
+    .card {
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 1rem; margin-top: 0.5rem;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.85rem; }
+    .row:last-child { margin-bottom: 0; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9rem; word-break: break-all; }
+    button {
+      background: var(--accent); color: #fff; border: none;
+      padding: 0.5rem 0.85rem; border-radius: 6px; font-weight: 600;
+      font-size: 0.85rem; cursor: pointer; flex-shrink: 0;
+    }
+    button:active { opacity: 0.8; }
+  </style>
+</head>
+<body>
+  <h1>BBT Citation Key Generator</h1>
+
+  <label for="author">Author (First Last or Last, First)</label>
+  <input id="author" type="text" placeholder="Karen Barad" autocomplete="off">
+
+  <label for="title">Title</label>
+  <input id="title" type="text" placeholder="Meeting the Universe Halfway" autocomplete="off">
+
+  <label for="year">Year</label>
+  <input id="year" type="text" inputmode="numeric" placeholder="2007" autocomplete="off">
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>Zotero Extra Field</label>
+        <code id="extraOut">Citation Key: </code>
+      </div>
+      <button onclick="copyText('extraOut', this)">Copy</button>
+    </div>
+    <div class="row">
+      <div>
+        <label>Obsidian Filename</label>
+        <code id="obsidianOut">@</code>
+      </div>
+      <button onclick="copyText('obsidianOut', this)">Copy</button>
+    </div>
+  </div>
+
+  <script>
+    const STOP_WORDS = new Set([
+      "a", "an", "the", "of", "in", "on", "for", "and", "to", "with", "by", "at", "from", "as", "into", "like", "through", "after", "over", "between", "out", "against", "during", "without", "before", "under", "around", "among"
+    ]);
+
+    function stripAccents(str) {
+      return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function parseSurname(raw) {
+      const clean = stripAccents(raw).trim();
+      if (!clean) return "";
+      const firstAuthor = clean.split(/;| and /i)[0].trim();
+      const surname = firstAuthor.includes(",")
+        ? firstAuthor.split(",")[0].trim()
+        : firstAuthor.split(/\s+/).pop();
+      return surname.toLowerCase().replace(/[^a-z0-9]/g, "");
+    }
+
+    function parseShortTitle(raw) {
+      const mainTitle = stripAccents(raw).split(":")[0];
+      const words = mainTitle
+        .replace(/['’]/g, "")
+        .replace(/[^a-zA-Z0-9\s-]/g, " ")
+        .split(/[\s-]+/)
+        .filter(Boolean)
+        .filter(w => !STOP_WORDS.has(w.toLowerCase()));
+
+      return words
+        .slice(0, 3)
+        .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join("");
+    }
+
+    function update() {
+      const surname = parseSurname(document.getElementById("author").value);
+      const shortTitle = parseShortTitle(document.getElementById("title").value);
+      const year = document.getElementById("year").value.replace(/[^0-9]/g, "").slice(0, 4);
+      const key = `${surname}${shortTitle}${year}`;
+
+      document.getElementById("extraOut").textContent = `Citation Key: ${key}`;
+      document.getElementById("obsidianOut").textContent = `@${key}`;
+    }
+
+    function copyText(id, btn) {
+      const text = document.getElementById(id).textContent;
+      navigator.clipboard.writeText(text);
+      const orig = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(() => btn.textContent = orig, 1200);
+    }
+
+    ["author", "title", "year"].forEach(id => {
+      document.getElementById(id).addEventListener("input", update);
+    });
+  </script>
+</body>
+</html>
